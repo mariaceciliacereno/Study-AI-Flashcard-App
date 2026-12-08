@@ -1,0 +1,283 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private student profile storing identity and account timestamps.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Student display name",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Student email address",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Profile creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Profile last update timestamp"
+        }
+      },
+      "required": ["uid", "fullName", "email", "createdAt", "updatedAt"]
+    },
+    "FlashcardDeck": {
+      "title": "FlashcardDeck",
+      "description": "Saved flashcard deck generated from a photographed or uploaded study page.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Deck title or extracted main topic",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "subject": {
+          "type": "string",
+          "description": "Academic subject category",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "topicSummary": {
+          "type": "string",
+          "description": "Concise summary of the analyzed source material",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "sourceThumbnail": {
+          "type": "string",
+          "description": "Compressed JPEG data URL preview of the scanned page",
+          "minLength": 0,
+          "maxLength": 120000
+        },
+        "totalCards": {
+          "type": "integer",
+          "description": "Total number of flashcards in this deck"
+        },
+        "knownCards": {
+          "type": "integer",
+          "description": "Number of cards marked as known"
+        },
+        "insufficientSourceNote": {
+          "type": "string",
+          "description": "Explanation if source had fewer than 20 reliable concepts",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Deck creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Deck last update timestamp"
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "subject",
+        "topicSummary",
+        "sourceThumbnail",
+        "totalCards",
+        "knownCards",
+        "insufficientSourceNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Flashcard": {
+      "title": "Flashcard",
+      "description": "Individual AI-extracted study flashcard belonging to a deck.",
+      "type": "object",
+      "properties": {
+        "deckId": {
+          "type": "string",
+          "description": "Parent FlashcardDeck document ID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderIndex": {
+          "type": "integer",
+          "description": "Zero-based display order inside the deck"
+        },
+        "question": {
+          "type": "string",
+          "description": "Question or term shown on card front",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "answer": {
+          "type": "string",
+          "description": "Answer or explanation shown on card back",
+          "minLength": 1,
+          "maxLength": 1200
+        },
+        "category": {
+          "type": "string",
+          "description": "Topic or sub-category extracted from source",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "questionFormat": {
+          "type": "string",
+          "enum": ["Definition", "Concept", "Identification", "Understanding", "Application"],
+          "description": "Pedagogical question format"
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["Easy", "Medium", "Hard"],
+          "description": "Card difficulty rating"
+        },
+        "reviewStatus": {
+          "type": "string",
+          "enum": ["unreviewed", "known", "need_review"],
+          "description": "Student mastery status"
+        },
+        "uncertainTextNote": {
+          "type": "string",
+          "description": "Note indicating unclear handwriting if applicable",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Card creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Card last update timestamp"
+        }
+      },
+      "required": [
+        "deckId",
+        "userId",
+        "orderIndex",
+        "question",
+        "answer",
+        "category",
+        "questionFormat",
+        "difficulty",
+        "reviewStatus",
+        "uncertainTextNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudySession": {
+      "title": "StudySession",
+      "description": "Completed interactive study session metrics for a student deck.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deckId": {
+          "type": "string",
+          "description": "Studied FlashcardDeck ID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deckTitle": {
+          "type": "string",
+          "description": "Snapshot of deck title at study time",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "cardsReviewed": {
+          "type": "integer",
+          "description": "Total cards reviewed in session"
+        },
+        "cardsKnown": {
+          "type": "integer",
+          "description": "Cards marked known in session"
+        },
+        "cardsToReview": {
+          "type": "integer",
+          "description": "Cards marked need review in session"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Session completion timestamp"
+        }
+      },
+      "required": [
+        "userId",
+        "deckId",
+        "deckTitle",
+        "cardsReviewed",
+        "cardsKnown",
+        "cardsToReview",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private student profile document restricted strictly to its authenticated owner."
+    },
+    "/flashcard_decks/{deckId}": {
+      "schema": {
+        "$ref": "#/entities/FlashcardDeck"
+      },
+      "description": "Top-level collection of saved flashcard decks scoped by userId."
+    },
+    "/flashcard_decks/{deckId}/cards/{cardId}": {
+      "schema": {
+        "$ref": "#/entities/Flashcard"
+      },
+      "description": "Subcollection of flashcards owned by the parent deck owner."
+    },
+    "/study_sessions/{sessionId}": {
+      "schema": {
+        "$ref": "#/entities/StudySession"
+      },
+      "description": "Top-level collection of completed study sessions scoped by userId."
+    }
+  }
+}

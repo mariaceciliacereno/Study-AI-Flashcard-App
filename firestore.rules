@@ -1,0 +1,205 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'fullName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'fullName', 'email', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFlashcardDeck(data) {
+      return data.keys().hasAll([
+          'userId', 'title', 'subject', 'topicSummary', 'sourceThumbnail',
+          'totalCards', 'knownCards', 'insufficientSourceNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'title', 'subject', 'topicSummary', 'sourceThumbnail',
+          'totalCards', 'knownCards', 'insufficientSourceNote', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 80
+        && data.topicSummary is string && data.topicSummary.size() <= 400
+        && data.sourceThumbnail is string && data.sourceThumbnail.size() <= 120000
+        && data.totalCards is int && data.totalCards >= 0 && data.totalCards <= 100
+        && data.knownCards is int && data.knownCards >= 0 && data.knownCards <= 100
+        && data.knownCards <= data.totalCards
+        && data.insufficientSourceNote is string && data.insufficientSourceNote.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFlashcard(data, deckId) {
+      return data.keys().hasAll([
+          'deckId', 'userId', 'orderIndex', 'question', 'answer', 'category',
+          'questionFormat', 'difficulty', 'reviewStatus', 'uncertainTextNote',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'deckId', 'userId', 'orderIndex', 'question', 'answer', 'category',
+          'questionFormat', 'difficulty', 'reviewStatus', 'uncertainTextNote',
+          'createdAt', 'updatedAt'
+        ])
+        && data.deckId is string && data.deckId == deckId && isValidId(data.deckId)
+        && data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 100
+        && data.question is string && data.question.size() >= 1 && data.question.size() <= 600
+        && data.answer is string && data.answer.size() >= 1 && data.answer.size() <= 1200
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.questionFormat in ['Definition', 'Concept', 'Identification', 'Understanding', 'Application']
+        && data.difficulty in ['Easy', 'Medium', 'Hard']
+        && data.reviewStatus in ['unreviewed', 'known', 'need_review']
+        && data.uncertainTextNote is string && data.uncertainTextNote.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudySession(data) {
+      return data.keys().hasAll([
+          'userId', 'deckId', 'deckTitle', 'cardsReviewed',
+          'cardsKnown', 'cardsToReview', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'deckId', 'deckTitle', 'cardsReviewed',
+          'cardsKnown', 'cardsToReview', 'createdAt'
+        ])
+        && data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && data.deckId is string && isValidId(data.deckId)
+        && data.deckTitle is string && data.deckTitle.size() >= 1 && data.deckTitle.size() <= 140
+        && data.cardsReviewed is int && data.cardsReviewed >= 0 && data.cardsReviewed <= 500
+        && data.cardsKnown is int && data.cardsKnown >= 0 && data.cardsKnown <= 500
+        && data.cardsToReview is int && data.cardsToReview >= 0 && data.cardsToReview <= 500
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. User Profiles (PII Strictly Isolated to Owner; No Listing)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'email', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Flashcard Decks (Owner-Scoped)
+    match /flashcard_decks/{deckId} {
+      allow get: if isSignedIn() && isValidId(deckId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(deckId)
+        && isValidFlashcardDeck(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(deckId)
+        && existing().userId == request.auth.uid
+        && isValidFlashcardDeck(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['knownCards', 'totalCards', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && isValidId(deckId) && existing().userId == request.auth.uid;
+
+      // 3. Flashcards Subcollection (Master Gate checks Parent Deck ownership)
+      match /cards/{cardId} {
+        allow get: if isSignedIn()
+          && isValidId(deckId)
+          && isValidId(cardId)
+          && existing().userId == request.auth.uid;
+        allow list: if isSignedIn()
+          && existing().userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(deckId)
+          && isValidId(cardId)
+          && isValidFlashcard(incoming(), deckId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && getAfter(/databases/$(database)/documents/flashcard_decks/$(deckId)).data.userId == request.auth.uid;
+        allow update: if isVerifiedUser()
+          && isValidId(deckId)
+          && isValidId(cardId)
+          && existing().userId == request.auth.uid
+          && isValidFlashcard(incoming(), deckId)
+          && incoming().userId == existing().userId
+          && incoming().deckId == existing().deckId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/flashcard_decks/$(deckId)).data.userId == request.auth.uid
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['reviewStatus', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'question', 'answer', 'category', 'questionFormat', 'difficulty',
+              'uncertainTextNote', 'reviewStatus', 'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedUser()
+          && isValidId(deckId)
+          && isValidId(cardId)
+          && existing().userId == request.auth.uid;
+      }
+    }
+
+    // 4. Study Sessions (Owner-Scoped, Parent Deck Existence Verified)
+    match /study_sessions/{sessionId} {
+      allow get: if isSignedIn() && isValidId(sessionId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(sessionId)
+        && isValidStudySession(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/flashcard_decks/$(incoming().deckId))
+        && get(/databases/$(database)/documents/flashcard_decks/$(incoming().deckId)).data.userId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(sessionId) && existing().userId == request.auth.uid;
+    }
+  }
+}

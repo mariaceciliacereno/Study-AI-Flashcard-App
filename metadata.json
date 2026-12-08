@@ -1,0 +1,6 @@
+{
+  "name": "Snap-to-Study AI",
+  "description": "AI-powered study companion that turns photos of textbook pages and handwritten notes into organized interactive flashcards.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
